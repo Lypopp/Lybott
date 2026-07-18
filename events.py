@@ -25,3 +25,11 @@ async def on_sub(sub: ChatSub):
 # bot OR another user
 async def on_message(msg: ChatMessage):
     print(f'in {msg.room.name}, {msg.user.name} said: {msg.text}')
+
+
+async def on_reward_redeemed(data: dict):
+    # data is a ChannelPointsCustomRewardRedemptionAddEvent
+    event = data.event
+    print(f"{event.user_name} redeemed '{event.reward.title}'!")
+    if event.user_input:
+        print(f"They said: {event.user_input}")

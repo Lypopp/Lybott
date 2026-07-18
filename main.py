@@ -1,47 +1,47 @@
 from twitchAPI.twitch import Twitch
 from twitchAPI.oauth import UserAuthenticator
-from twitchAPI.type import AuthScope, ChatEvent
+from twitchAPI.type import ChatEvent
 from twitchAPI.chat import Chat
+from twitchAPI.eventsub.websocket import EventSubWebsocket
+from twitchAPI.helper import first
 import commands
 import events
 import asyncio
-import os
-from dotenv import load_dotenv
-
-load_dotenv()
-
-APP_ID = os.getenv("CLIENT_ID")
-APP_SECRET = os.getenv("CLIENT_SECRET")
-USER_SCOPE = [
-    AuthScope.CHAT_READ,
-    AuthScope.CHAT_EDIT,
-    AuthScope.CHANNEL_READ_REDEMPTIONS
-]
+import globals
 
 
 # this is where we set up the bot
 async def run():
     # set up twitch api instance and add user authentication with some scopes
-    twitch = await Twitch(APP_ID, APP_SECRET)
-    auth = UserAuthenticator(twitch, USER_SCOPE)
+    twitch = await Twitch(globals.APP_ID, globals.APP_SECRET)
+    auth = UserAuthenticator(twitch, globals.USER_SCOPE)
     token, refresh_token = await auth.authenticate()
-    await twitch.set_user_authentication(token, USER_SCOPE, refresh_token)
+    await twitch.set_user_authentication(
+        token,
+        globals.USER_SCOPE,
+        refresh_token
+    )
+
+    # get the broadcaster's user ID (needed for EventSub)
+    user = await first(twitch.get_users(logins=globals.TARGET_CHANNEL))
+    broadcaster_id = user.id
 
     # create chat instance
     chat = await Chat(twitch)
 
-    # register the handlers for the events you want
+    # set up EventSub for channel point redemptions
+    eventsub = EventSubWebsocket(twitch)
+    eventsub.start()
+    await eventsub.listen_channel_points_custom_reward_redemption_add(
+        broadcaster_id, events.on_reward_redeemed
+    )
 
-    # listen to when the bot is done starting up and ready to join channels
+    # registering events
     chat.register_event(ChatEvent.READY, events.on_ready)
-    # listen to chat messages
     chat.register_event(ChatEvent.MESSAGE, events.on_message)
-    # listen to channel subscriptions
     chat.register_event(ChatEvent.SUB, events.on_sub)
-    # there are more events, you can view them all in this documentation
 
-    # you can directly register commands and their handlers,
-    # this will register the !reply command
+    # registering commands
     chat.register_command('reply', commands.reply)
 
     # we are done with our setup, lets start this bot up!
