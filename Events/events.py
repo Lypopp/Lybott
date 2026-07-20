@@ -1,6 +1,7 @@
 from twitchAPI.chat import ChatMessage, ChatSub, EventData
 from twitchAPI.object.eventsub import ChannelPointsCustomRewardRedemptionAddEvent
 import os
+from utils import contains_any_word
 
 
 async def on_ready(ready_event: EventData) -> None:
@@ -17,6 +18,11 @@ async def on_sub(sub: ChatSub) -> None:
 
 async def on_message(msg: ChatMessage) -> None:
     print(f'in {msg.room.name}, {msg.user.name} said: {msg.text}')
+    if contains_any_word(msg.text, {"pourquoi", "pk", "pq"}):
+        msg.reply("Parce que feur")
+    
+    if contains_any_word(msg.text, {"pogchamp"}):
+        await msg.reply("PogChamp")
 
 
 async def on_reward_redeemed(data: ChannelPointsCustomRewardRedemptionAddEvent) -> None:
