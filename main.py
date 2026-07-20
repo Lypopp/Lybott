@@ -12,18 +12,9 @@ import globals as globals
 
 
 async def run() -> None:
-    # --- Bot account: for chat ---
-    bot_twitch: Twitch = await Twitch(globals.APP_ID, globals.APP_SECRET)
-    bot_scopes: list[AuthScope] = [AuthScope.CHAT_READ, AuthScope.CHAT_EDIT]
-    bot_auth: UserAuthenticator = UserAuthenticator(bot_twitch, bot_scopes)
-    bot_token: str
-    bot_refresh: str
-    bot_token, bot_refresh = await bot_auth.authenticate()
-    await bot_twitch.set_user_authentication(bot_token, bot_scopes, bot_refresh)
-
     # --- Broadcaster account: for EventSub / channel points ---
     broadcaster_twitch: Twitch = await Twitch(globals.APP_ID, globals.APP_SECRET)
-    broadcaster_scopes: list[AuthScope] = [AuthScope.CHANNEL_READ_REDEMPTIONS]
+    broadcaster_scopes: list[AuthScope] = [AuthScope.CHANNEL_READ_REDEMPTIONS, AuthScope.CHAT_READ, AuthScope.CHAT_EDIT]
     broadcaster_auth: UserAuthenticator = UserAuthenticator(broadcaster_twitch, broadcaster_scopes)
     broadcaster_token: str
     broadcaster_refresh: str
@@ -36,7 +27,7 @@ async def run() -> None:
     broadcaster_id: str = user.id
 
     # chat events uses the bot's identity
-    chat: Chat = await Chat(bot_twitch)
+    chat: Chat = await Chat(broadcaster_twitch)
     chat.register_event(ChatEvent.READY, events.on_ready)
     chat.register_event(ChatEvent.MESSAGE, events.on_message)
     chat.register_event(ChatEvent.SUB, events.on_sub)
@@ -63,7 +54,6 @@ async def run() -> None:
     finally:
         chat.stop()
         await eventsub.stop()
-        await bot_twitch.close()
         await broadcaster_twitch.close()
 
 

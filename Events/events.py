@@ -19,10 +19,11 @@ async def on_sub(sub: ChatSub) -> None:
 async def on_message(msg: ChatMessage) -> None:
     print(f'in {msg.room.name}, {msg.user.name} said: {msg.text}')
     if contains_any_word(msg.text, {"pourquoi", "pk", "pq"}):
-        msg.reply("Parce que feur")
+        await msg.chat.send_message(msg.room, "Parce que feur")
     
     if contains_any_word(msg.text, {"pogchamp"}):
-        await msg.reply("PogChamp")
+        await msg.chat.send_message(msg.room, "PogChamp")
+
 
 
 async def on_reward_redeemed(data: ChannelPointsCustomRewardRedemptionAddEvent) -> None:
