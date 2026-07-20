@@ -8,7 +8,7 @@ from twitchAPI.object.api import TwitchUser
 import Commands.commands as commands
 import Events.events as events
 import asyncio
-import Main.globals as globals
+import globals as globals
 
 
 async def run() -> None:
