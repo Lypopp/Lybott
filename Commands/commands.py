@@ -1,4 +1,5 @@
 from twitchAPI.chat import ChatCommand
+from config import send_message
 import json
 import os
 
@@ -24,16 +25,16 @@ async def handle_static_command(cmd: ChatCommand) -> None:
     """Generic handler shared by every static command registered from the file."""
     response: str | None = static_commands.get(cmd.name)
     if response:
-        await cmd.reply(response)
+        await send_message(response)
 
 
 async def reply(cmd: ChatCommand) -> None:
-    await cmd.reply(f'{cmd.parameter}')
+    await send_message(f'{cmd.parameter}')
 
 
 async def add_cmd(cmd: ChatCommand) -> None:
     if not cmd.parameter or len(cmd.parameter.split(maxsplit=1)) < 2:
-        await cmd.reply("Usage: !addcmd <nom> <texte>")
+        await send_message("Usage: !addcmd <nom> <texte>")
         return
 
     name: str
@@ -46,4 +47,4 @@ async def add_cmd(cmd: ChatCommand) -> None:
 
     cmd.chat.register_command(name, handle_static_command)
 
-    await cmd.reply(f"Commande !{name} ajoutée/modifiée !")
+    await send_message(f"Commande !{name} ajoutée/modifiée !")
