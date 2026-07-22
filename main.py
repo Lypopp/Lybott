@@ -5,6 +5,7 @@ import twitchio
 from twitchio import eventsub
 from twitchio.ext import commands
 from StaticCmd.command_manager import static_commands, save_commands
+from twitchio.ext.commands import CommandNotFound
 from utils import contains_any_word
 
 LOGGER: logging.Logger = logging.getLogger("Bot")
@@ -20,18 +21,28 @@ class Bot(commands.Bot):
             prefix="!"
         )
 
-    # Do some async setup, as an example we will load a component and subscribe to some events...
-    # Passing the bot to the component is completely optional...
     async def setup_hook(self) -> None:
         await self.add_component(SimpleCommands(self))
 
-        payload = eventsub.ChatMessageSubscription(broadcaster_user_id=self.owner_id, user_id=self.bot_id)
-        try:
-            await self.subscribe_websocket(payload=payload)
-        except Exception as e:
-            LOGGER.warning("Subscribe failed — authorize both accounts first: %s", e)
+        subs = [
+            eventsub.ChatMessageSubscription(broadcaster_user_id=self.owner_id, user_id=self.bot_id),
+            eventsub.ChannelPointsRedeemAddSubscription(broadcaster_user_id=self.owner_id),
+            eventsub.ChannelFollowSubscription(broadcaster_user_id=self.owner_id, moderator_user_id=self.bot_id),
+            eventsub.ChannelRaidSubscription(to_broadcaster_user_id=self.owner_id),
+        ]
+
+        for payload in subs:
+            try:
+                await self.subscribe_websocket(payload=payload)
+            except Exception as e:
+                LOGGER.warning("Subscribe failed for %s: %s", payload, e)
 
         LOGGER.info("Finished setup hook!")
+
+    async def event_command_error(self, payload: commands.CommandErrorPayload) -> None:
+        if isinstance(payload.exception, CommandNotFound):
+            return  # expected — this is either a static command or just a normal "!" message
+        LOGGER.error("Unhandled command error: %s", payload.exception)
 
     async def event_ready(self) -> None:
         LOGGER.info("Successfully logged in as: %s", self.bot_id)
@@ -64,12 +75,50 @@ class SimpleCommands(commands.Component):
                 if response:
                     await payload.broadcaster.send_message(sender=self.bot.bot_id, message=response)
 
+
     # Custom redeem event
     @commands.Component.listener()
     async def event_custom_redemption_add(self, payload: twitchio.ChannelPointsRedemptionAdd) -> None:
         print(f"{payload.user.name} redeemed '{payload.reward.title}'!")
         if payload.user_input:
             print(f"They said: {payload.user_input}")
+        
+        # Auto create commands
+        if payload.reward.title == "Créé une commande lybott":
+            parts = payload.user_input.split(maxsplit=1)
+            if len(parts) < 2:
+                response = "Je n'ai pas réussi à ajouter/modifier ta commande lypoppIdk mais un modérateur va s'en charger lypoppYeah"
+                await payload.broadcaster.send_message(sender=self.bot.bot_id, message=response)
+                return
+
+            name, text = parts
+            name = name.lstrip("!").lower()
+
+            static_commands[name] = text
+            save_commands(static_commands)
+            
+            response = f"Commande !{name} ajoutée/modifiée !"
+            await payload.broadcaster.send_message(sender=self.bot.bot_id, message=response)
+
+        # Auto vip someone
+        if payload.reward.title == "VIP":
+            await payload.broadcaster.add_vip(payload.user)
+
+
+    # Follow event
+    @commands.Component.listener()
+    async def event_follow(self, payload: twitchio.ChannelFollow) -> None:
+        response = f"Merci beaucoup pour le follow {payload.user} <3"
+        await payload.broadcaster.send_message(sender=self.bot.bot_id, message=response)
+    
+    # Follow event
+    @commands.Component.listener()
+    async def event_raid(self, payload: twitchio.ChannelRaid) -> None:
+        response = f"lypoppLook Cachez vous, {payload.viewer_count} bokoblins nous attaque !!!"
+        await payload.to_broadcaster.send_message(sender=self.bot.bot_id, message=response)
+        await payload.to_broadcaster.send_shoutout(payload.from_broadcaster, self.bot.bot_id)
+
+        
     
     # ---------- COMMANDS ---------- #
 
@@ -77,7 +126,8 @@ class SimpleCommands(commands.Component):
     @commands.command()
     async def reply(self, ctx: commands.Context, *, message: str) -> None:
         """!reply <message>"""
-        await ctx.reply(message)
+        if message:
+            await ctx.reply(message)
 
     # AddCmd command
     @commands.command(name="addcmd")

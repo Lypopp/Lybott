@@ -1,7 +1,7 @@
 import json
 import os
 
-COMMANDS_FILE: str = os.path.join(os.path.dirname(__file__), "static_commands.json")
+COMMANDS_FILE: str = os.path.join(os.path.dirname(__file__), "command_list.json")
 
 
 def load_commands() -> dict[str, str]:
