@@ -41,7 +41,10 @@ class Bot(commands.Bot):
 
     async def event_command_error(self, payload: commands.CommandErrorPayload) -> None:
         if isinstance(payload.exception, CommandNotFound):
-            return  # expected — this is either a static command or just a normal "!" message
+            if not payload.context.payload.text.strip('!') in static_commands.keys():
+                response = "Dsl je ne connais pas cette commande lypoppIdk"
+                await payload.context.broadcaster.send_message(sender=self.bot_id, message=response)
+            return
         LOGGER.error("Unhandled command error: %s", payload.exception)
 
     async def event_ready(self) -> None:
