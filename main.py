@@ -7,6 +7,7 @@ from twitchio.ext import commands
 from StaticCmd.command_manager import static_commands, save_commands
 from twitchio.ext.commands import CommandNotFound
 from utils import contains_any_word
+from LurkTracker import lurk_manager
 
 LOGGER: logging.Logger = logging.getLogger("Bot")
 
@@ -29,6 +30,7 @@ class Bot(commands.Bot):
             eventsub.ChannelPointsRedeemAddSubscription(broadcaster_user_id=self.owner_id),
             eventsub.ChannelFollowSubscription(broadcaster_user_id=self.owner_id, moderator_user_id=self.bot_id),
             eventsub.ChannelRaidSubscription(to_broadcaster_user_id=self.owner_id),
+            eventsub.StreamOfflineSubscription(broadcaster_user_id=self.owner_id),
         ]
 
         for payload in subs:
@@ -54,23 +56,34 @@ class SimpleCommands(commands.Component):
 
     def __init__(self, bot: Bot) -> None:
         self.bot = bot
-    
-    # ---------- EVENTS ---------- #
+
+
+    # ---------------------------------------------------- #
+    # ---------------------- EVENTS ---------------------- #
+    # ---------------------------------------------------- #
 
     # Message event
     @commands.Component.listener()
     async def event_message(self, payload: twitchio.ChatMessage) -> None:
         print(f"{payload.chatter.name}: {payload.text}")
 
+        # Don't take bot in account
         if payload.chatter.id == self.bot.bot_id:
             return
-        
+
+        # Stopping lurk
+        if not payload.text.lower().startswith("!lurk"):
+            lurk_manager.stop_lurk(payload.chatter.id)
+
+        # Feur
         if contains_any_word(payload.text, {"pourquoi", "pk", "pq"}):
             await payload.broadcaster.send_message(sender=self.bot.bot_id, message="Parce que feur")
 
+        # PogChamp
         if contains_any_word(payload.text, {"pogchamp"}):
             await payload.broadcaster.send_message(sender=self.bot.bot_id, message="PogChamp")
 
+        # Static commands
         if payload.text.startswith("!"):
             parts = payload.text[1:].split(maxsplit=1)
             if parts:
@@ -113,7 +126,8 @@ class SimpleCommands(commands.Component):
     async def event_follow(self, payload: twitchio.ChannelFollow) -> None:
         response = f"Merci beaucoup pour le follow {payload.user} <3"
         await payload.broadcaster.send_message(sender=self.bot.bot_id, message=response)
-    
+
+
     # Follow event
     @commands.Component.listener()
     async def event_raid(self, payload: twitchio.ChannelRaid) -> None:
@@ -121,9 +135,17 @@ class SimpleCommands(commands.Component):
         await payload.to_broadcaster.send_message(sender=self.bot.bot_id, message=response)
         await payload.to_broadcaster.send_shoutout(payload.from_broadcaster, self.bot.bot_id)
 
-        
-    
-    # ---------- COMMANDS ---------- #
+
+    # Stream ended event
+    @commands.Component.listener()
+    async def event_stream_offline(self, payload: twitchio.StreamOffline) -> None:
+        lurk_manager.stop_all_lurks()
+        LOGGER.info("Stream ended — all active lurks stopped.")    
+
+
+    # ---------------------------------------------------- #
+    # --------------------- COMMANDS --------------------- #
+    # ---------------------------------------------------- #
 
     # Reply Command
     @commands.command()
@@ -150,6 +172,26 @@ class SimpleCommands(commands.Component):
         await ctx.reply(f"Commande !{name} ajoutée/modifiée !")
 
 
+    @commands.command()
+    async def lurk(self, ctx: commands.Context) -> None:
+        """!lurk - enter lurk mode (stream must be live)"""
+        stream = await ctx.broadcaster.fetch_stream()
+        if stream is None:
+            await ctx.reply("Le stream n'est pas en cours, pas besoin de lurk !")
+            return
+
+        lurk_manager.start_lurk(ctx.chatter.id)
+        await ctx.reply(f"Merci pour le lurk {ctx.chatter} !")
+
+
+    # See lurk time
+    @commands.command()
+    async def lurktime(self, ctx: commands.Context) -> None:
+        """!lurktime - check your total lurk time"""
+        total = lurk_manager.lurk_totals.get(ctx.chatter.id, 0)
+        await ctx.reply(f"{ctx.chatter}, ton total de lurk est de {lurk_manager.format_duration(total)} !")
+
+
 def main() -> None:
     # Setup logging, this is optional, however a nice to have...
     twitchio.utils.setup_logging(level=logging.INFO)
@@ -162,6 +204,8 @@ def main() -> None:
         asyncio.run(runner())
     except KeyboardInterrupt:
         LOGGER.warning("Shutting down due to Keyboard Interrupt...")
+    finally:
+        lurk_manager.stop_all_lurks()
 
 if __name__ == "__main__":
     main()
