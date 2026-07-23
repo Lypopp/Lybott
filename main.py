@@ -8,6 +8,7 @@ from StaticCmd.command_manager import static_commands, save_commands
 from twitchio.ext.commands import CommandNotFound
 from utils import contains_any_word
 from LurkTracker import lurk_manager
+from MessageStore import message_store
 
 LOGGER: logging.Logger = logging.getLogger("Bot")
 
@@ -90,6 +91,9 @@ class SimpleCommands(commands.Component):
                 response = static_commands.get(parts[0].lower())
                 if response:
                     await payload.broadcaster.send_message(sender=self.bot.bot_id, message=response)
+        # Store message
+        else:
+            message_store.store_message(payload.chatter.name, payload.text)
 
 
     # Custom redeem event
@@ -153,6 +157,16 @@ class SimpleCommands(commands.Component):
         """!reply <message>"""
         if message:
             await ctx.reply(message)
+
+    @commands.command()
+    async def quote(self, ctx: commands.Context) -> None:
+        """!quote - renvoie un message aléatoire déjà dit dans le chat"""
+        entry = message_store.get_random_message()
+        if entry is None:
+            await ctx.reply("Aucun message enregistré pour l'instant.")
+            return
+
+        await ctx.reply(entry["text"])
 
     # AddCmd command
     @commands.command(name="addcmd")
