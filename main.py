@@ -93,7 +93,7 @@ class SimpleCommands(commands.Component):
                     await payload.broadcaster.send_message(sender=self.bot.bot_id, message=response)
         # Store message
         else:
-            message_store.store_message(payload.chatter.name, payload.text)
+            message_store.store_message(payload.text)
 
 
     # Custom redeem event
@@ -161,12 +161,12 @@ class SimpleCommands(commands.Component):
     @commands.command()
     async def quote(self, ctx: commands.Context) -> None:
         """!quote - renvoie un message aléatoire déjà dit dans le chat"""
-        entry = message_store.get_random_message()
-        if entry is None:
+        text = message_store.get_random_message()
+        if text is None:
             await ctx.reply("Aucun message enregistré pour l'instant.")
             return
 
-        await ctx.reply(entry["text"])
+        await ctx.reply(text)
 
     # AddCmd command
     @commands.command(name="addcmd")
