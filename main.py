@@ -5,7 +5,7 @@ import twitchio
 import random
 from twitchio import eventsub
 from twitchio.ext import commands
-from StaticCmd.command_manager import static_commands, save_commands
+from StaticCmd.command_manager import create_static_commands, add_dict_command
 from twitchio.ext.commands import CommandNotFound
 from utils import contains_any_word
 from LurkTracker import lurk_manager
@@ -50,13 +50,17 @@ class Bot(commands.Bot):
             except Exception as e:
                 LOGGER.warning("Subscribe failed for %s: %s", payload, e)
 
+        cmds = create_static_commands()
+        print(cmds)
+        for cmd in cmds:
+            self.add_command(cmd)
+
         LOGGER.info("Finished setup hook!")
 
     async def event_command_error(self, payload: commands.CommandErrorPayload) -> None:
         if isinstance(payload.exception, CommandNotFound):
-            if not payload.context.payload.text.strip('!') in static_commands.keys():
-                response = "Dsl je ne connais pas cette commande lypoppIdk"
-                await payload.context.broadcaster.send_message(sender=self.bot_id, message=response)
+            response = "Dsl je ne connais pas cette commande lypoppIdk"
+            await payload.context.broadcaster.send_message(sender=self.bot_id, message=response)
             return
         LOGGER.error("Unhandled command error: %s", payload.exception)
 
@@ -94,13 +98,6 @@ class SimpleCommands(commands.Component):
         if contains_any_word(payload.text, {"pogchamp"}):
             await payload.broadcaster.send_message(sender=self.bot.bot_id, message="PogChamp")
 
-        # Static commands
-        if payload.text.startswith("!"):
-            parts = payload.text[1:].split(maxsplit=1)
-            if parts:
-                response = static_commands.get(parts[0].lower())
-                if response:
-                    await payload.broadcaster.send_message(sender=self.bot.bot_id, message=response)
         # Store message
         else:
             message_store.store_message(payload.text)
@@ -124,8 +121,8 @@ class SimpleCommands(commands.Component):
             name, text = parts
             name = name.lstrip("!").lower()
 
-            static_commands[name] = text
-            save_commands(static_commands)
+            cmd = add_dict_command(name, text)
+            self.bot.add_command(cmd)
             
             response = f"Commande !{name} ajoutée/modifiée !"
             await payload.broadcaster.send_message(sender=self.bot.bot_id, message=response)
@@ -207,8 +204,9 @@ class SimpleCommands(commands.Component):
         name, text = parts
         name = name.lstrip("!").lower()
 
-        static_commands[name] = text
-        save_commands(static_commands)
+        cmd = add_dict_command(name, text)
+        print(cmd)
+        self.bot.add_command(cmd)
 
         await ctx.reply(f"Commande !{name} ajoutée/modifiée !")
 
