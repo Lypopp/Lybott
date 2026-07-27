@@ -2,6 +2,7 @@ import config
 import asyncio
 import logging
 import twitchio
+import random
 from twitchio import eventsub
 from twitchio.ext import commands
 from StaticCmd.command_manager import static_commands, save_commands
@@ -11,6 +12,14 @@ from LurkTracker import lurk_manager
 from MessageStore import message_store
 
 LOGGER: logging.Logger = logging.getLogger("Bot")
+
+STREAM_START_MESSAGES = [
+    "FIRST !!!",
+    "Nannnnnnn pas lui putain lypoppHuh",
+    "Let's goooooo ça run TP !!!",
+    "Mais c'est qui lui là",
+    "Imagine le mec pb aujourd'hui",
+]
 
 class Bot(commands.Bot):
 
@@ -124,6 +133,12 @@ class SimpleCommands(commands.Component):
         if payload.reward.title == "VIP":
             await payload.broadcaster.add_vip(payload.user)
 
+        # Troll first
+        if payload.reward.title == "First":
+            response = f"Erm Ackshuallay c'était moi le first "
+            await payload.broadcaster.send_message(sender=self.bot.bot_id, message=response)
+
+
 
     # Follow event
     @commands.Component.listener()
@@ -140,24 +155,33 @@ class SimpleCommands(commands.Component):
         await payload.to_broadcaster.send_shoutout(payload.from_broadcaster, self.bot.bot_id)
 
 
+    # Stream started event
+    @commands.Component.listener()
+    async def event_stream_online(self, payload: twitchio.StreamOnline) -> None:
+        LOGGER.info("Stream Started.")
+        response = random.choice(STREAM_START_MESSAGES)
+        await payload.broadcaster.send_message(sender=self.bot.bot_id, message=response)
+
+
     # Stream ended event
     @commands.Component.listener()
     async def event_stream_offline(self, payload: twitchio.StreamOffline) -> None:
         lurk_manager.stop_all_lurks()
-        LOGGER.info("Stream ended — all active lurks stopped.")    
+        LOGGER.info("Stream ended — all active lurks stopped.")
 
 
     # ---------------------------------------------------- #
     # --------------------- COMMANDS --------------------- #
     # ---------------------------------------------------- #
 
-    # Reply Command
+    # Reply command
     @commands.command()
     async def reply(self, ctx: commands.Context, *, message: str) -> None:
         """!reply <message>"""
         if message:
             await ctx.reply(message)
 
+    # Quote command
     @commands.command()
     async def quote(self, ctx: commands.Context) -> None:
         """!quote - renvoie un message aléatoire déjà dit dans le chat"""
@@ -168,7 +192,9 @@ class SimpleCommands(commands.Component):
 
         await ctx.reply(text)
 
+
     # AddCmd command
+    @commands.is_moderator()
     @commands.command(name="addcmd")
     async def add_cmd(self, ctx: commands.Context, *, message: str) -> None:
         """!addcmd <nom> <texte>"""
@@ -186,6 +212,7 @@ class SimpleCommands(commands.Component):
         await ctx.reply(f"Commande !{name} ajoutée/modifiée !")
 
 
+    # Start lurk command
     @commands.command()
     async def lurk(self, ctx: commands.Context) -> None:
         """!lurk - enter lurk mode (stream must be live)"""
@@ -198,7 +225,7 @@ class SimpleCommands(commands.Component):
         await ctx.reply(f"Merci pour le lurk {ctx.chatter} !")
 
 
-    # See lurk time
+    # See lurk time command
     @commands.command()
     async def lurktime(self, ctx: commands.Context) -> None:
         """!lurktime - check your total lurk time"""

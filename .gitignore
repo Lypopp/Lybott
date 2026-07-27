@@ -219,3 +219,7 @@ __marimo__/
 
 # twitchIO
 .tio.tokens.json
+
+# Lybott
+messages.jsonl
+lurk_times.json
