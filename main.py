@@ -41,6 +41,7 @@ class Bot(commands.Bot):
             eventsub.ChannelFollowSubscription(broadcaster_user_id=self.owner_id, moderator_user_id=self.bot_id),
             eventsub.ChannelRaidSubscription(to_broadcaster_user_id=self.owner_id),
             eventsub.StreamOfflineSubscription(broadcaster_user_id=self.owner_id),
+            eventsub.StreamOnlineSubscription(broadcaster_user_id=self.owner_id),
         ]
 
         for payload in subs:
@@ -139,7 +140,6 @@ class SimpleCommands(commands.Component):
             await payload.broadcaster.send_message(sender=self.bot.bot_id, message=response)
 
 
-
     # Follow event
     @commands.Component.listener()
     async def event_follow(self, payload: twitchio.ChannelFollow) -> None:
@@ -180,6 +180,7 @@ class SimpleCommands(commands.Component):
         """!reply <message>"""
         if message:
             await ctx.reply(message)
+
 
     # Quote command
     @commands.command()
