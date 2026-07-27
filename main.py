@@ -122,9 +122,12 @@ class SimpleCommands(commands.Component):
             name = name.lstrip("!").lower()
 
             cmd = add_dict_command(name, text)
-            self.bot.add_command(cmd)
+            if cmd == None:
+                response = f"Cette commande existe déjà, demande à un modo pour en créer une autre !"
+            else:
+                response = f"Commande !{name} ajoutée !"
+                self.bot.add_command(cmd)
             
-            response = f"Commande !{name} ajoutée/modifiée !"
             await payload.broadcaster.send_message(sender=self.bot.bot_id, message=response)
 
         # Auto vip someone
@@ -205,10 +208,13 @@ class SimpleCommands(commands.Component):
         name = name.lstrip("!").lower()
 
         cmd = add_dict_command(name, text)
-        print(cmd)
-        self.bot.add_command(cmd)
+        if cmd == None:
+            response = f"Cette commande existe déjà, demande à un modo pour en créer une autre !"
+        else:
+            response = f"Commande !{name} ajoutée !"
+            self.bot.add_command(cmd)
 
-        await ctx.reply(f"Commande !{name} ajoutée/modifiée !")
+        await ctx.reply(response)
 
 
     # Start lurk command

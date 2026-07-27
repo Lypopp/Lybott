@@ -33,6 +33,8 @@ def create_static_commands() -> list[commands.Command]:
 # Add a command to the command_list file and returns a command for the bot
 def add_dict_command(command_name : str, command_response : str) -> commands.Command:
     commands_dict : dict[str, str] = load_commands_dict()
+    if command_name in commands_dict.keys():
+        return None
     commands_dict[command_name] = command_response
     with open(COMMANDS_FILE, "w", encoding="utf-8") as f:
         json.dump(commands_dict, f, ensure_ascii=False, indent=4)
