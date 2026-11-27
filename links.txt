@@ -1,0 +1,5 @@
+Bot account :
+http://localhost:4343/oauth?scopes=user:read:chat%20user:write:chat%20user:bot%20user:manage:chat_color%20moderator:manage:shoutouts%20moderator:read:followers%20channel:bot&force_verify=true 
+
+Broadcaster account :
+http://localhost:4343/oauth?scopes=channel:bot%20channel:read:redemptions%20moderator:read:followers%20channel:read:subscriptions%20moderator:manage:banned_users%20channel:manage:vips%20moderator:read:chatters&force_verify=true 

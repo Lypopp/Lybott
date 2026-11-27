@@ -13,14 +13,6 @@ from MessageStore import message_store
 
 LOGGER: logging.Logger = logging.getLogger("Bot")
 
-STREAM_START_MESSAGES = [
-    "FIRST !!!",
-    "Nannnnnnn pas lui putain lypoppHuh",
-    "Let's goooooo ça run TP !!!",
-    "Mais c'est qui lui là",
-    "Imagine le mec pb aujourd'hui",
-]
-
 class Bot(commands.Bot):
 
     def __init__(self) -> None:
@@ -51,7 +43,6 @@ class Bot(commands.Bot):
                 LOGGER.warning("Subscribe failed for %s: %s", payload, e)
 
         cmds = create_static_commands()
-        print(cmds)
         for cmd in cmds:
             self.add_command(cmd)
 
@@ -92,7 +83,7 @@ class SimpleCommands(commands.Component):
 
         # Feur
         if contains_any_word(payload.text, {"pourquoi", "pk", "pq"}):
-            await payload.broadcaster.send_message(sender=self.bot.bot_id, message="Parce que feur")
+            await payload.broadcaster.send_message(sender=self.bot.bot_id, message="lypoppUhm Parce que feur")
 
         # PogChamp
         if contains_any_word(payload.text, {"pogchamp"}):
@@ -143,7 +134,7 @@ class SimpleCommands(commands.Component):
     # Follow event
     @commands.Component.listener()
     async def event_follow(self, payload: twitchio.ChannelFollow) -> None:
-        response = f"Merci beaucoup pour le follow {payload.user} <3"
+        response = f"Merci beaucoup pour le follow {payload.user.name} <3"
         await payload.broadcaster.send_message(sender=self.bot.bot_id, message=response)
 
 
@@ -159,7 +150,7 @@ class SimpleCommands(commands.Component):
     @commands.Component.listener()
     async def event_stream_online(self, payload: twitchio.StreamOnline) -> None:
         LOGGER.info("Stream Started.")
-        response = random.choice(STREAM_START_MESSAGES)
+        response = "YOOOOOOOOOOOOOOOOOO"
         await payload.broadcaster.send_message(sender=self.bot.bot_id, message=response)
 
 
