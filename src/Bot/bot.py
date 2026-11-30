@@ -1,18 +1,17 @@
-import config
-import asyncio
 import logging
 import twitchio
-import random
-from datetime import datetime
+from datetime import datetime, timedelta
 from twitchio import eventsub
-from twitchio.ext import commands
+from twitchio.ext import commands, routines
 from StaticCmd.command_manager import create_static_commands, add_dict_command
+from utils.utils import contains_any_word
 from twitchio.ext.commands import CommandNotFound
-from utils import contains_any_word
 from LurkTracker import lurk_manager
 from MessageStore import message_store
+from utils import config
 
-LOGGER: logging.Logger = logging.getLogger("Bot")
+BOT_LOGGER: logging.Logger = logging.getLogger("Bot")
+COMMANDS_LOGGER: logging.Logger = logging.getLogger("Commands")
 
 class Bot(commands.Bot):
 
@@ -41,26 +40,35 @@ class Bot(commands.Bot):
             try:
                 await self.subscribe_websocket(payload=payload)
             except Exception as e:
-                LOGGER.warning("Subscribe failed for %s: %s", payload, e)
+                BOT_LOGGER.warning("Subscribe failed for %s: %s", payload, e)
 
         cmds = create_static_commands()
         for cmd in cmds:
             self.add_command(cmd)
 
-        LOGGER.info("Finished setup hook!")
+        BOT_LOGGER.info("Finished setup hook!")
+
 
     async def event_command_error(self, payload: commands.CommandErrorPayload) -> None:
         if isinstance(payload.exception, CommandNotFound):
             response = "Dsl je ne connais pas cette commande lypoppIdk"
             await payload.context.broadcaster.send_message(sender=self.bot_id, message=response)
             return
-        LOGGER.error("Unhandled command error: %s", payload.exception)
+        BOT_LOGGER.error("Unhandled command error: %s", payload.exception)
 
     async def event_ready(self) -> None:
-        LOGGER.info("Successfully logged in as: %s", self.bot_id)
+        BOT_LOGGER.info("Successfully logged in as: %s", self.bot_id)
+        self.pub.start()
+
+    @routines.routine(delta=timedelta(minutes=30), wait_first=True)
+    async def pub(self):
+        BOT_LOGGER.info("Pub")
+        message = f"N'hésitez pas à follow la chaîne et à rejoindre le discord https://discord.gg/JR98rpce9U <3"
+        await self.owner.send_message(sender=self.bot_id, message=message)
+
 
 class SimpleCommands(commands.Component):
-
+    from Bot.bot import Bot
     def __init__(self, bot: Bot) -> None:
         self.bot = bot
 
@@ -91,8 +99,7 @@ class SimpleCommands(commands.Component):
             await payload.broadcaster.send_message(sender=self.bot.bot_id, message="PogChamp")
 
         # Store message
-        else:
-            message_store.store_message(payload.text)
+        message_store.store_message(payload.text)
 
 
     # Custom redeem event
@@ -150,7 +157,7 @@ class SimpleCommands(commands.Component):
     # Stream started event
     @commands.Component.listener()
     async def event_stream_online(self, payload: twitchio.StreamOnline) -> None:
-        LOGGER.info("Stream Started.")
+        COMMANDS_LOGGER.info("Stream Started.")
         response = "YOOOOOOOOOOOOOOOOOO"
         await payload.broadcaster.send_message(sender=self.bot.bot_id, message=response)
 
@@ -159,7 +166,7 @@ class SimpleCommands(commands.Component):
     @commands.Component.listener()
     async def event_stream_offline(self, payload: twitchio.StreamOffline) -> None:
         lurk_manager.stop_all_lurks()
-        LOGGER.info("Stream ended — all active lurks stopped.")
+        COMMANDS_LOGGER.info("Stream ended — all active lurks stopped.")
 
 
     # ---------------------------------------------------- #
@@ -187,8 +194,9 @@ class SimpleCommands(commands.Component):
 
     @commands.command()
     async def followage(self, ctx: commands.Context, *, message: str) -> None:
-        """!followage (<user>) - donne la duréée de follow de la personne"""
-        follow_info : twitchio.ChannelFollowerEvent | None = ctx.author.follow_info()
+        """!followage (<user>) - donne la durée de follow de la personne"""
+        
+        follow_info = await ctx.author.follow_info()
         user_name = ctx.author.display_name
         match follow_info:
             case None :
@@ -239,22 +247,3 @@ class SimpleCommands(commands.Component):
         """!lurktime - check your total lurk time"""
         total = lurk_manager.lurk_totals.get(ctx.chatter.id, 0)
         await ctx.reply(f"{ctx.chatter.display_name}, ton total de lurk est de {lurk_manager.format_duration(total)} !")
-
-
-def main() -> None:
-    # Setup logging, this is optional, however a nice to have...
-    twitchio.utils.setup_logging(level=logging.INFO)
-
-    async def runner() -> None:
-        async with Bot() as bot:
-            await bot.start()
-
-    try:
-        asyncio.run(runner())
-    except KeyboardInterrupt:
-        LOGGER.warning("Shutting down due to Keyboard Interrupt...")
-    finally:
-        lurk_manager.stop_all_lurks()
-
-if __name__ == "__main__":
-    main()
