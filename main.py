@@ -3,6 +3,7 @@ import asyncio
 import logging
 import twitchio
 import random
+from datetime import datetime
 from twitchio import eventsub
 from twitchio.ext import commands
 from StaticCmd.command_manager import create_static_commands, add_dict_command
@@ -71,7 +72,7 @@ class SimpleCommands(commands.Component):
     # Message event
     @commands.Component.listener()
     async def event_message(self, payload: twitchio.ChatMessage) -> None:
-        print(f"{payload.chatter.name}: {payload.text}")
+        print(f"{payload.chatter.display_name}: {payload.text}")
 
         # Don't take bot in account
         if payload.chatter.id == self.bot.bot_id:
@@ -134,7 +135,7 @@ class SimpleCommands(commands.Component):
     # Follow event
     @commands.Component.listener()
     async def event_follow(self, payload: twitchio.ChannelFollow) -> None:
-        response = f"Merci beaucoup pour le follow {payload.user.name} <3"
+        response = f"Merci beaucoup pour le follow {payload.user.display_name} <3"
         await payload.broadcaster.send_message(sender=self.bot.bot_id, message=response)
 
 
@@ -184,6 +185,17 @@ class SimpleCommands(commands.Component):
 
         await ctx.reply(text)
 
+    @commands.command()
+    async def followage(self, ctx: commands.Context, *, message: str) -> None:
+        """!followage (<user>) - donne la duréée de follow de la personne"""
+        follow_info : twitchio.ChannelFollowerEvent | None = ctx.author.follow_info()
+        user_name = ctx.author.display_name
+        match follow_info:
+            case None :
+                await ctx.reply(f"{user_name} ne follow pas la chaine ;(")
+            case _:
+                time_diff = datetime.now() - follow_info.followed_at
+                await ctx.reply(f"{user_name} follow la chaine depuis {time_diff.days} jours !")
 
     # AddCmd command
     @commands.is_moderator()
@@ -218,7 +230,7 @@ class SimpleCommands(commands.Component):
             return
 
         lurk_manager.start_lurk(ctx.chatter.id)
-        await ctx.reply(f"Merci pour le lurk {ctx.chatter} !")
+        await ctx.reply(f"Merci pour le lurk {ctx.chatter.display_name} !")
 
 
     # See lurk time command
@@ -226,7 +238,7 @@ class SimpleCommands(commands.Component):
     async def lurktime(self, ctx: commands.Context) -> None:
         """!lurktime - check your total lurk time"""
         total = lurk_manager.lurk_totals.get(ctx.chatter.id, 0)
-        await ctx.reply(f"{ctx.chatter}, ton total de lurk est de {lurk_manager.format_duration(total)} !")
+        await ctx.reply(f"{ctx.chatter.display_name}, ton total de lurk est de {lurk_manager.format_duration(total)} !")
 
 
 def main() -> None:
